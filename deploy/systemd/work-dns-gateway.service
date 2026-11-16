@@ -1,0 +1,30 @@
+[Unit]
+Description=Work DNS gateway (spike)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=work-dns-gw
+Group=work-dns-gw
+StateDirectory=work-dns-gw
+StateDirectoryMode=0700
+# The config is owned by the service account, so the loader's owner-only permission check passes.
+# ReadOnlyPaths makes it read-only inside the service: the gateway cannot edit its own allowlist.
+ReadOnlyPaths=/etc/work-dns-gw
+Environment=GATEWAY_HOST=127.0.0.1
+Environment=GATEWAY_PORT=8053
+Environment=GATEWAY_TOKENS_FILE=/etc/work-dns-gw/tokens.json
+Environment=GATEWAY_POLICIES_FILE=/etc/work-dns-gw/policies.json
+# An IP-based upstream: the gateway shares this laptop with the enforced agent.
+Environment=GATEWAY_UPSTREAM_PRIMARY=https://1.0.0.1/dns-query
+Environment=GATEWAY_AUDIT_DB=/var/lib/work-dns-gw/audit.db
+ExecStart=/usr/bin/node /opt/work-dns/apps/gateway/dist/bin.js
+Restart=no
+TimeoutStopSec=30
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
