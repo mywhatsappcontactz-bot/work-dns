@@ -81,6 +81,8 @@ describe('AgentAuditReporter', () => {
 
     it('maps fail-open entered, then the time limit, with the duration from the timestamps', () => {
         const { reporter, recorded } = setup();
+        reporter.enforcementApplied(['wlan0']);
+        recorded.splice(0);
         reporter.gatewayStateChanged(change('ONLINE', 'FAIL_OPEN_ACTIVE', '2026-10-27T12:00:00.000Z'));
         reporter.gatewayStateChanged(change('FAIL_OPEN_ACTIVE', 'FAIL_CLOSED', '2026-10-27T12:15:30.000Z'));
         expect(recorded).toEqual([
@@ -91,6 +93,8 @@ describe('AgentAuditReporter', () => {
 
     it('maps recovery from fail-open using the outage length', () => {
         const { reporter, recorded } = setup();
+        reporter.enforcementApplied(['wlan0']);
+        recorded.splice(0);
         reporter.gatewayStateChanged(change('ONLINE', 'FAIL_OPEN_ACTIVE', '2026-10-27T12:00:00.000Z'));
         reporter.gatewayStateChanged(change('FAIL_OPEN_ACTIVE', 'ONLINE', '2026-10-27T12:00:42.000Z', 42));
         expect(recorded[1]).toEqual({ type: 'fail_open_exited', payload: { durationSeconds: 42, cause: 'gateway_recovered' } });
@@ -123,5 +127,41 @@ describe('AgentAuditReporter', () => {
         reporter.agentStopped('signal', true);
         expect(kicks()).toBe(2);
         expect(() => new AgentAuditReporter({ outbox: { add: () => 'x' }, failOpenMaxMinutes: 0 })).toThrow(RangeError);
+    });
+});
+
+describe('AgentAuditReporter gateway state before and after enforcement', () => {
+    const T = '2026-10-27T12:00:00.000Z';
+
+    it('ignores gateway state changes until enforcement has been applied', () => {
+        const { reporter, recorded, kicks } = setup();
+        reporter.gatewayStateChanged(change('ONLINE', 'FAIL_OPEN_ACTIVE', T));
+        reporter.gatewayStateChanged(change('FAIL_OPEN_ACTIVE', 'FAIL_CLOSED', '2026-10-27T12:15:00.000Z'));
+        reporter.gatewayStateChanged(change('FAIL_OPEN_ACTIVE', 'ONLINE', '2026-10-27T12:16:00.000Z', 60));
+        expect(recorded).toEqual([]);
+        expect(kicks()).toBe(0);
+    });
+
+    it('reports them once enforcement has been applied', () => {
+        const { reporter, recorded } = setup();
+        reporter.enforcementApplied(['wlan0']);
+        reporter.gatewayStateChanged(change('ONLINE', 'FAIL_OPEN_ACTIVE', T));
+        expect(recorded.map((e) => e.type)).toEqual(['enforcement_applied', 'fail_open_entered']);
+    });
+
+    it('stops reporting after a successful restore', () => {
+        const { reporter, recorded } = setup();
+        reporter.enforcementApplied(['wlan0']);
+        reporter.enforcementRestored(['wlan0'], 'shutdown', true);
+        reporter.gatewayStateChanged(change('ONLINE', 'FAIL_OPEN_ACTIVE', T));
+        expect(recorded.map((e) => e.type)).toEqual(['enforcement_applied', 'enforcement_restored']);
+    });
+
+    it('keeps reporting after a failed restore, because DNS may still point at the stub', () => {
+        const { reporter, recorded } = setup();
+        reporter.enforcementApplied(['wlan0']);
+        reporter.enforcementRestored(['wlan0'], 'shutdown', false);
+        reporter.gatewayStateChanged(change('ONLINE', 'FAIL_OPEN_ACTIVE', T));
+        expect(recorded.map((e) => e.type)).toEqual(['enforcement_applied', 'enforcement_restored', 'fail_open_entered']);
     });
 });

@@ -46,6 +46,8 @@ export class AgentAuditReporter {
   private readonly onRecorded: (() => void) | undefined;
   private readonly log: ReporterLog;
   private failOpenEnteredAt: string | null = null;
+  /** True from the moment DNS is pointed at the stub until it is restored: only then does fail-open mean anything. */
+  private enforced = false;
 
   constructor(options: AgentAuditReporterOptions) {
     if (!Number.isFinite(options.failOpenMaxMinutes) || options.failOpenMaxMinutes <= 0) {
@@ -71,6 +73,7 @@ export class AgentAuditReporter {
   }
 
   public enforcementApplied(devices: readonly string[], method = 'nmcli-runtime'): void {
+    this.enforced = true;
     this.record('enforcement_applied', { networkDevices: cleanDevices(devices), method });
   }
 
@@ -84,10 +87,13 @@ export class AgentAuditReporter {
     trigger: 'shutdown' | 'crash_recovery' | 'manual' | 'startup_failure',
     success: boolean
   ): void {
+    if (success) this.enforced = false; // a failed restore leaves DNS pointing at the stub
     this.record('enforcement_restored', { networkDevices: cleanDevices(devices), trigger, success });
   }
 
   public gatewayStateChanged(change: GatewayStateChange): void {
+    // Before enforcement (for example a failed startup probe) the agent was not filtering, so fail-open would mislead.
+    if (!this.enforced) return;
     if (change.from === 'ONLINE' && change.to === 'FAIL_OPEN_ACTIVE') {
       this.failOpenEnteredAt = change.at;
       this.record('fail_open_entered', { reason: 'gateway_unreachable', maxMinutes: this.failOpenMaxMinutes });
