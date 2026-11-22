@@ -1,0 +1,7 @@
+[Unit]
+Description=Stop and disable the Work DNS services after a boot test (safety net)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl disable --now work-dns-agent.service work-dns-gateway.service
+ExecStart=/usr/bin/systemctl disable work-dns-test-stop.timer

@@ -1,0 +1,8 @@
+[Unit]
+Description=Ten minutes after boot, stop and disable the Work DNS services (safety net for the boot test)
+
+[Timer]
+OnBootSec=10min
+
+[Install]
+WantedBy=timers.target
