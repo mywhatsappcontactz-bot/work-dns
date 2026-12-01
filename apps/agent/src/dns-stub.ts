@@ -11,6 +11,8 @@ const MAX_DNS_MESSAGE_BYTES = 16_384;
 const MAX_TRACKED_KEYS = 1_000;
 const LOG_COOLDOWN_MS = 5_000;
 const DEFAULT_NOTIFICATION_COOLDOWN_MS = 30_000;
+/** Must exceed the gateway's own worst case (two upstreams at 2.5 s each), or a slow but working gateway looks down. */
+const DEFAULT_GATEWAY_TIMEOUT_MS = 6_000;
 /** The gateway reads this header. It is sent to the gateway only, never to the fallback resolver. */
 export const USER_HEADER = 'X-Work-Dns-User';
 
@@ -19,7 +21,7 @@ export interface DnsStubConfig {
   loopbackHost?: string; // default 127.0.0.1
   gatewayUrl: string; // https, or http only for loopback development
   deviceToken: string;
-  gatewayTimeoutMs?: number; // default 2000
+  gatewayTimeoutMs?: number; // default 6000
   failOpenMaxMinutes?: number; // default 15
   fallbackUpstreamDoh?: string; // default https://1.1.1.1/dns-query
   maxConcurrentQueries?: number; // default 256
@@ -167,7 +169,7 @@ export class DnsStubServer {
     this.loopbackHost = config.loopbackHost ?? '127.0.0.1';
     this.gatewayUrl = config.gatewayUrl;
     this.deviceToken = config.deviceToken;
-    this.gatewayTimeoutMs = config.gatewayTimeoutMs ?? 2_000;
+    this.gatewayTimeoutMs = config.gatewayTimeoutMs ?? DEFAULT_GATEWAY_TIMEOUT_MS;
     this.failOpenMaxMs = failOpenMinutes * 60_000;
     this.fallbackUrl = fallbackUrl;
     this.maxConcurrentQueries = maxConcurrent;
