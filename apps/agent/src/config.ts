@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { isIP } from 'node:net';
 
 export interface AgentConfig {
   gatewayUrl: string;
@@ -8,13 +9,35 @@ export interface AgentConfig {
   queueFile: string | undefined;
 }
 
-const DEFAULT_FALLBACK_DOH = 'https://cloudflare-dns.com/dns-query';
+/** An IP address, not a name: see checkFallbackUrl. Answered in under a second on both networks measured. */
+const DEFAULT_FALLBACK_DOH = 'https://1.0.0.1/dns-query';
 
 function readVar(env: NodeJS.ProcessEnv, name: string): string | undefined {
   const value = env[name];
   if (value === undefined) return undefined;
   const trimmed = value.trim();
   return trimmed === '' ? undefined : trimmed;
+}
+
+/**
+ * The fallback must be an https address that needs no lookup. A host name would be looked up through the
+ * agent's own enforced stub, which cannot answer when the gateway is down: exactly when the fallback is needed.
+ */
+function checkFallbackUrl(name: string, value: string, errors: string[]): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    errors.push(`${name} is not a valid URL`);
+    return;
+  }
+  if (parsed.protocol !== 'https:') {
+    errors.push(`${name} must use https`);
+    return;
+  }
+  if (isIP(parsed.hostname.replace(/^\[|\]$/g, '')) === 0) {
+    errors.push(`${name} must use an IP address, not a host name: while DNS is enforced the agent cannot look up a name when the gateway is down`);
+  }
 }
 
 function checkUrl(name: string, value: string | undefined, allowLoopbackHttp: boolean, errors: string[]): void {
@@ -54,7 +77,7 @@ export function loadAgentConfig(env: NodeJS.ProcessEnv): AgentConfig {
   }
 
   const fallbackDohUrl = readVar(env, 'AGENT_FALLBACK_DOH') ?? DEFAULT_FALLBACK_DOH;
-  checkUrl('AGENT_FALLBACK_DOH', fallbackDohUrl, false, errors);
+  checkFallbackUrl('AGENT_FALLBACK_DOH', fallbackDohUrl, errors);
 
   const queueFile = readVar(env, 'AGENT_QUEUE_FILE');
 

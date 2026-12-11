@@ -9,7 +9,7 @@ import { LocalEventQueue } from '../src/local-queue.js';
 import { MockPlatformAdapter } from '../src/platform/mock-adapter.js';
 
 const GATEWAY = 'https://gateway.example.com/dns-query';
-const FALLBACK = 'https://1.1.1.1/dns-query';
+const FALLBACK = 'https://1.0.0.1/dns-query'; // the stub's default fallback: an IP address, because a name cannot be looked up while the gateway is down
 const FLAGS = dnsPacket.RECURSION_DESIRED | dnsPacket.RECURSION_AVAILABLE;
 const MIN_FAIL_OPEN_MS = 16 * 60_000;
 

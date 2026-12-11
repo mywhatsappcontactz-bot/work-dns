@@ -23,7 +23,7 @@ export interface DnsStubConfig {
   deviceToken: string;
   gatewayTimeoutMs?: number; // default 6000
   failOpenMaxMinutes?: number; // default 15
-  fallbackUpstreamDoh?: string; // default https://1.1.1.1/dns-query
+  fallbackUpstreamDoh?: string; // default https://1.0.0.1/dns-query
   maxConcurrentQueries?: number; // default 256
   notificationCooldownMs?: number; // default 30000
   /** Page where staff can request access. No link is offered when unset. */
@@ -160,7 +160,7 @@ export class DnsStubServer {
       throw new RangeError('DnsStubServer: maxConcurrentQueries must be a positive integer');
     }
     assertGatewayUrl(config.gatewayUrl);
-    const fallbackUrl = config.fallbackUpstreamDoh ?? 'https://1.1.1.1/dns-query';
+    const fallbackUrl = config.fallbackUpstreamDoh ?? 'https://1.0.0.1/dns-query';
     assertHttpsUrl(fallbackUrl, 'fallback upstream');
 
     this.platformAdapter = platformAdapter;

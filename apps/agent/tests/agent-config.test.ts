@@ -12,7 +12,7 @@ describe('loadAgentConfig', () => {
             gatewayUrl: 'https://gw.example.com/dns-query',
             deviceTokenFile: '/tmp/token',
             loopbackPort: 53,
-            fallbackDohUrl: 'https://cloudflare-dns.com/dns-query',
+            fallbackDohUrl: 'https://1.0.0.1/dns-query',
             queueFile: undefined,
         });
     });
